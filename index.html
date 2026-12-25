@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paint with the wheel</title>
+<meta name="claude:search" content="An interactive colour wheel studio for artists. Turn the wheel and pick a harmony to repaint a living landscape, then check its values in greyscale.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--a:#2063b5;--b:#2063b5;--c:#f7831e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:color-mix(in srgb,var(--a) 22%,#0d0b14);color:#fff;font:17px/1.55 Figtree,system-ui,sans-serif;transition:background .9s}
+main{max-width:1150px;margin:auto;padding:32px 18px 60px}
+h1{font:800 clamp(2.2rem,7vw,5rem)/1.02 Unbounded,system-ui,sans-serif;margin:0 0 10px}
+h2{font:500 1.5rem Unbounded,system-ui,sans-serif;margin:0 0 6px}
+.studio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:30px;align-items:start;margin-top:26px}
+svg{display:block;width:100%}
+#wheel{max-width:420px;margin:auto;touch-action:none;cursor:grab}
+#wheel path{transition:transform .7s cubic-bezier(.22,1,.36,1),opacity .7s;outline:none}
+#wheel path:focus-visible{stroke:#fff;stroke-width:4}
+#paint{border-radius:26px;transition:filter .8s}
+#paint.grey{filter:grayscale(1)}
+#paint *{transition:fill .9s}
+button{font:600 1rem Figtree,system-ui,sans-serif;background:none;color:#fff;border:2px solid #fff6;border-radius:30px;padding:8px 16px;margin:0 6px 8px 0;cursor:pointer;transition:background .3s,color .3s,transform .2s}
+button:hover{transform:translateY(-3px)}
+button[aria-pressed=true]{background:#fff;color:#111}
+.chips{display:flex;gap:8px;margin:14px 0}
+.chips div{flex:1;text-align:center;font-size:.85rem}
+.chips i{display:block;height:56px;border-radius:14px;transition:background .9s}
+.sun{animation:breathe 5s ease-in-out infinite;transform-origin:520px 110px}
+.cloud{animation:float 30s linear infinite}
+.tree{animation:sway 5s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom}
+.wave{stroke-dasharray:40 30;animation:ripple 4s linear infinite}
+@keyframes breathe{50%{transform:scale(1.12)}}
+@keyframes float{from{transform:translateX(-200px)}to{transform:translateX(700px)}}
+@keyframes sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+@keyframes ripple{to{stroke-dashoffset:-140}}
+h1{background:linear-gradient(90deg,#fff,color-mix(in srgb,var(--c) 60%,white),color-mix(in srgb,var(--a) 50%,white),#fff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+.chips i{animation:bounce 1.8s ease-in-out infinite}
+.chips div:nth-child(2) i{animation-delay:.2s}.chips div:nth-child(3) i{animation-delay:.4s}
+.ring{animation:spin 14s linear infinite}
+.rays{animation:spin 20s linear infinite;transform-origin:520px 110px}
+.bird{animation:fly 11s linear infinite}
+.flap{animation:flap .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.boat{animation:sail 12s ease-in-out infinite alternate}
+.bubble{position:fixed;bottom:-80px;border-radius:50%;pointer-events:none;opacity:.25;z-index:-1;animation:up linear infinite}
+@keyframes shine{to{background-position:-300% 0}}
+@keyframes bounce{50%{transform:translateY(-9px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fly{from{transform:translate(-80px,30px)}50%{transform:translate(330px,-20px)}to{transform:translate(720px,20px)}}
+@keyframes flap{to{transform:scaleY(-.6)}}
+@keyframes sail{to{transform:translateX(-200px)}}
+@keyframes up{to{transform:translate(60px,-120vh)}}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;margin-top:18px}
+.types article{background:#0007;border-radius:26px;padding:20px;transition:transform .9s cubic-bezier(.22,1,.36,1),opacity .9s}
+.types article.wait{opacity:0;transform:translateY(80px) rotate(5deg)}
+.disc{width:170px;height:170px;margin:0 auto 14px;border-radius:50%;animation:spin 12s linear infinite;-webkit-mask:radial-gradient(circle,#0000 32%,#000 33%);mask:radial-gradient(circle,#0000 32%,#000 33%)}
+.mix{width:170px;margin:0 auto 14px;border-radius:50%;isolation:isolate}
+.mix circle{animation:meet 3s ease-in-out infinite alternate}
+@keyframes meet{from{transform:translate(var(--x),var(--y))}to{transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Paint with the wheel.</h1>
+<p>Drag or tap a colour, choose a harmony and watch the scene repaint itself.</p>
+<div class="studio">
+<div>
+  <svg id="wheel" viewBox="-115 -115 230 230" aria-label="Painter’s colour wheel"></svg>
+  <div id="modes"></div>
+  <h2 id="title" aria-live="polite"></h2>
+  <p id="tip"></p>
+</div>
+<div>
+  <svg id="paint" viewBox="0 0 640 480" role="img" aria-label="Landscape painted in the chosen colours">
+    <rect width="640" height="480" style="fill:color-mix(in srgb,var(--a) 35%,white)"/>
+    <circle class="rays" cx="520" cy="110" r="78" fill="none" stroke-width="18" stroke-dasharray="6 34" style="stroke:var(--c)"/>
+    <circle class="sun" cx="520" cy="110" r="52" style="fill:var(--c)"/>
+    <g class="cloud" style="fill:#fff" opacity=".7"><ellipse cx="90" cy="90" rx="70" ry="22"/><ellipse cx="120" cy="75" rx="40" ry="28"/></g>
+    <g class="cloud" style="fill:#fff;animation-duration:45s;animation-delay:-20s" opacity=".5"><ellipse cx="60" cy="160" rx="55" ry="16"/></g>
+    <g fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"><g class="bird"><path class="flap" d="M0 130q12-14 22 0q10-14 22 0"/></g><g class="bird" style="animation-delay:-1.5s"><path class="flap" d="M0 165q9-11 16 0q7-11 16 0"/></g></g>
+    <path d="M0 290L150 150 270 270 390 170 640 300V480H0Z" style="fill:color-mix(in srgb,var(--b) 60%,white)"/>
+    <path d="M0 300Q180 230 360 310T640 290V480H0Z" style="fill:var(--b)"/>
+    <path d="M0 370Q320 330 640 375V480H0Z" style="fill:color-mix(in srgb,var(--a) 65%,black)"/>
+    <path class="wave" d="M40 415h560M90 445h500" fill="none" stroke="#fff8" stroke-width="4" stroke-linecap="round"/>
+    <g style="fill:color-mix(in srgb,var(--a) 35%,black)"><path class="tree" d="M80 380l35-130 35 130z"/><path class="tree" style="animation-delay:-2s" d="M140 385l28-95 28 95z"/></g>
+    <g class="boat"><g class="tree"><path d="M440 385l35-75v75z" style="fill:var(--c)"/><path d="M400 390h110l-20 20h-70z" style="fill:#fff"/></g></g>
+  </svg>
+  <div class="chips" id="chips"></div>
+  <button id="grey" aria-pressed="false">Check values in greyscale</button>
+  <button id="tour" aria-pressed="false">Play a tour</button>
+  <p>On this traditional red, yellow and blue wheel, harmonies are starting points rather than rules. Screen colours only approximate paint, so test your mixes on paper.</p>
+</div>
+</div>
+<section style="margin-top:56px">
+<h2>Types of colour wheel</h2>
+<p>Different wheels answer different questions, so pick the one that matches your medium.</p>
+<div class="types">
+<article><div class="disc" style="background:conic-gradient(#fdd023,#f7831e,#e02b30,#7b3294,#2063b5,#1d9a50,#fdd023)"></div><h2>RYB</h2><p>The traditional painter’s wheel. Red, yellow and blue are its primaries. Familiar for studying harmony, though limited for mixing.</p></article>
+<article><svg class="mix" viewBox="0 0 100 100" style="background:#000" aria-label="Red, green and blue light overlapping"><g style="mix-blend-mode:screen"><circle cx="50" cy="38" r="25" fill="#f00" style="--x:0px;--y:-12px"/></g><g style="mix-blend-mode:screen"><circle cx="39" cy="58" r="25" fill="#0f0" style="--x:-12px;--y:8px"/></g><g style="mix-blend-mode:screen"><circle cx="61" cy="58" r="25" fill="#00f" style="--x:12px;--y:8px"/></g></svg><h2>RGB</h2><p>For light and screens. Adding red, green and blue light together makes white.</p></article>
+<article><svg class="mix" viewBox="0 0 100 100" style="background:#fff" aria-label="Cyan, magenta and yellow overlapping"><g style="mix-blend-mode:multiply"><circle cx="50" cy="38" r="25" fill="#0ff" style="--x:0px;--y:-12px"/></g><g style="mix-blend-mode:multiply"><circle cx="39" cy="58" r="25" fill="#f0f" style="--x:-12px;--y:8px"/></g><g style="mix-blend-mode:multiply"><circle cx="61" cy="58" r="25" fill="#ff0" style="--x:12px;--y:8px"/></g></svg><h2>CMY</h2><p>For inks and many mixing pigments. Each takes away some light. Printers add black for depth.</p></article>
+<article><div class="disc" style="background:conic-gradient(#c8384a,#d9b824,#2f9461,#2577ad,#7d4f9e,#c8384a)"></div><h2>Munsell</h2><p>Built on five main hues: red, yellow, green, blue and purple. It describes a colour by hue, value and chroma.</p></article>
+</div>
+</section>
+</main>
+<script>
+const names=['Yellow','Yellow-orange','Orange','Red-orange','Red','Red-violet','Violet','Blue-violet','Blue','Blue-green','Green','Yellow-green'];
+const col=['#fdd023','#fbac18','#f7831e','#ef5423','#e02b30','#b4297a','#7b3294','#4e44a8','#2063b5','#0b8f9c','#1d9a50','#8cc63f'];
+const modes=[
+['Monochrome',[0,0,0],'One hue in tints and shades. Value does all the work.'],
+['Complement',[0,0,6],'Opposites create strong contrast. Keep one of them small.'],
+['Split',[0,5,7],'The two neighbours of the opposite give contrast with more variety.'],
+['Analogous',[0,1,11],'Neighbouring hues feel calm and connected.'],
+['Triad',[0,4,8],'Three evenly spaced hues. Let one dominate.']];
+let hue=8,mode=1,timer;
+const $=id=>document.getElementById(id);
+const pt=(i,r)=>{const a=i*Math.PI/6;return (r*Math.sin(a)).toFixed(1)+' '+(-r*Math.cos(a)).toFixed(1)};
+const slices=col.map((c,i)=>{
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d',`M${pt(i-.47,100)}A100 100 0 0 1 ${pt(i+.47,100)}L${pt(i+.47,48)}A48 48 0 0 0 ${pt(i-.47,48)}Z`);
+  p.setAttribute('fill',c);p.setAttribute('tabindex',0);p.setAttribute('role','button');p.setAttribute('aria-label',names[i]);
+  p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stop();hue=i;draw()}};
+  $('wheel').append(p);return p;
+});
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+$('wheel').insertAdjacentHTML('beforeend','<circle class="ring" r="110" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="2 12"/>');
+for(let n=0;n<14;n++){
+  const b=document.createElement('i'),s=14+n*13%46;b.className='bubble';
+  b.style.cssText=`left:${n*37%100}%;width:${s}px;height:${s}px;background:var(--${'abc'[n%3]});animation-duration:${11+n%7*2}s;animation-delay:${-n*2}s`;
+  document.body.append(b);
+}
+function burst(){
+  if(calm)return;
+  const r=$('wheel').getBoundingClientRect();
+  for(let n=0;n<18;n++){
+    const d=document.createElement('i'),a=n*Math.PI/9,far=r.width*.55;
+    d.style.cssText=`position:fixed;pointer-events:none;width:12px;height:12px;border-radius:50%;left:${r.left+r.width/2}px;top:${r.top+r.height/2}px;background:${col[hue]}`;
+    document.body.append(d);
+    d.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*far}px,${Math.sin(a)*far}px) scale(.2)`,opacity:0}],{duration:900,easing:'cubic-bezier(.22,1,.36,1)'}).onfinish=()=>d.remove();
+  }
+  $('title').animate([{transform:'translateY(16px)',opacity:0},{transform:'none',opacity:1}],{duration:500,easing:'ease-out'});
+}
+function draw(){
+  burst();
+  const [name,off,tip]=modes[mode],set=off.map(o=>(hue+o)%12);
+  ['--a','--b','--c'].forEach((v,n)=>document.documentElement.style.setProperty(v,col[set[n]]));
+  slices.forEach((s,i)=>{const on=set.includes(i);s.style.opacity=on?1:.25;s.style.transform=`scale(${i===hue?1.12:on?1.05:.92})`});
+  $('title').textContent=names[hue]+', '+name.toLowerCase();$('tip').textContent=tip;
+  $('chips').innerHTML=['Main','Support','Accent'].map((r,n)=>`<div><i style="background:${col[set[n]]}"></i>${r}: ${names[set[n]]}</div>`).join('');
+  [...$('modes').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));
+}
+modes.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m[0];b.onclick=()=>{stop();mode=i;draw()};$('modes').append(b)});
+function pick(e){
+  const r=$('wheel').getBoundingClientRect(),a=Math.atan2(e.clientX-r.left-r.width/2,-(e.clientY-r.top-r.height/2));
+  const i=(Math.round(a/(Math.PI/6))+12)%12;
+  if(i!==hue){hue=i;draw()}
+}
+$('wheel').onpointerdown=e=>{stop();$('wheel').setPointerCapture(e.pointerId);pick(e)};
+$('wheel').onpointermove=e=>{if(e.buttons)pick(e)};
+function stop(){clearInterval(timer);timer=null;$('tour').setAttribute('aria-pressed',false)}
+$('tour').onclick=()=>{
+  if(timer)return stop();
+  $('tour').setAttribute('aria-pressed',true);
+  timer=setInterval(()=>{hue=(hue+1)%12;if(hue%3===0)mode=(mode+1)%5;draw()},1800);
+};
+$('grey').onclick=e=>e.target.setAttribute('aria-pressed',$('paint').classList.toggle('grey'));
+draw();
+if(!calm){
+  const seen=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('wait',!e.isIntersecting)),{threshold:.1});
+  document.querySelectorAll('.types article').forEach((a,i)=>{a.style.transitionDelay=i*.12+'s';seen.observe(a)});
+}
+</script>
+</body>
+</html>
